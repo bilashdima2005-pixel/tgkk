@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="ru"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Школа №249 — Дима и тайна</title>
+<style>
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:#14171b;color:#eee;font-family:"Trebuchet MS",Verdana,sans-serif}
+#wrap{position:relative;max-width:960px;margin:0 auto}
+canvas{width:100%;display:block;background:#222}
+#hud{position:absolute;left:8px;top:36px;font-size:13px;text-shadow:0 1px 2px #000;line-height:1.5;pointer-events:none}
+.bar{display:inline-block;width:80px;height:8px;background:#0007;border:1px solid #fff6;vertical-align:middle}.bar i{display:block;height:100%}
+#obj{position:absolute;left:0;right:0;top:0;background:#000a;padding:6px 10px;font-size:14px}
+#toast{position:absolute;left:50%;bottom:14px;transform:translateX(-50%);background:#000d;padding:8px 14px;border-radius:6px;font-size:14px;max-width:90%;text-align:center;display:none}
+.ov{position:absolute;inset:0;background:#000d;display:flex;align-items:center;justify-content:center;padding:12px;z-index:5}
+.ov>div{max-width:580px;background:#20262d;padding:18px 20px;border-radius:10px;line-height:1.5;font-size:15px;max-height:100%;overflow:auto}
+button{font:inherit;background:#e8b84a;color:#222;border:0;padding:7px 12px;border-radius:6px;cursor:pointer}
+button.g{background:#39424c;color:#eee}
+#phone{position:absolute;right:8px;top:8px;bottom:8px;width:min(340px,94%);background:#0b0d10;border:3px solid #4a5560;border-radius:22px;padding:10px;display:none;flex-direction:column;z-index:4;font-size:13px}
+#pt{display:flex;justify-content:space-between;padding:0 6px 6px}
+#pb{flex:1;overflow:auto;padding:4px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.grid button{padding:14px 6px;background:#27303a;color:#eee;font-size:14px}
+select{background:#27303a;color:#eee;border:1px solid #556;border-radius:4px;padding:3px;margin:2px}
+.row{background:#1a2027;border-radius:6px;padding:6px 8px;margin:5px 0}
+#tc{position:absolute;left:0;right:0;bottom:0;display:none;justify-content:space-between;padding:8px;z-index:3;pointer-events:none}
+#tc div{display:grid;grid-template-columns:repeat(3,48px);gap:4px;pointer-events:auto}
+#tc button{height:48px;padding:0;opacity:.7;background:#d8cfae}
+</style></head><body>
+<div id="wrap">
+<canvas id="c" width="960" height="540"></canvas>
+<div id="obj"></div><div id="hud"></div><div id="toast"></div>
+<div id="phone"><div id="pt"><span id="pi"></span><button class="g" onclick="ph()">✕</button></div><div id="pb"></div></div>
+<div id="tc"><div><i></i><button data-k="KeyW">▲</button><i></i><button data-k="KeyA">◀</button><button data-k="KeyS">▼</button><button data-k="KeyD">▶</button></div>
+<div><button data-k="KeyE">E</button><button data-k="KeyQ">Q</button><button data-k="KeyF">F</button><button data-k="KeyP">📱</button></div></div>
+<div class="ov" id="intro"><div>
+<h2 style="margin:0 0 8px">Школа №249: тайна</h2>
+<p>В школе произошло убийство, а директор Диляра Равильевна всё замяла. Ты — Дима из 6Б, заместитель старосты. У тебя нет дома: ты живёшь в школе и ночуешь в укромных углах. Вместе с Настей найди улики, вычисли убийцу среди 1000 учеников и анонимно сливай доказательства в сеть, чтобы никто не понял, что это сделал ты.</p>
+<p><b>Управление</b><br>WASD / стрелки — идти<br>E — зажать у «?» чтобы осмотреть; нажать у лестницы (вверх), у Сони и Василисы, у места для сна ночью<br>Q — вниз по лестнице<br>F — Настя отвлекает учителя (раз в 30 с)<br>P — телефон</p>
+<p>Ходи на уроки, обедай в 11:45–12:05, заряжай телефон у розеток 🔌. Осматривать кабинеты безопаснее на переменах, ночью и во время драки Вани, Виталика и Кости. Не попадайся охраннику.</p>
+<button onclick="start()">Начать игру</button></div></div>
+<div class="ov" id="end" style="display:none"><div id="endt"></div></div>
+</div>
+<script>
+const $=s=>document.querySelector(s),cv=$('#c'),g=cv.getContext('2d');
+/* ---------- данные ---------- */
+const HAIR=['тёмные','русые','светлые','рыжие','каштановые'],COL=['красный','синий','зелёный','серый','чёрный','белый','жёлтый','фиолетовый'],CLO=['кофта','жилетка','пиджак','футболка','форма'];
+const MN=['Артём','Иван','Макс','Данил','Никита','Роман','Глеб','Тимур','Фёдор','Егор','Матвей','Лев'],FN=['Алина','Мария','Полина','Ева','Вера','Дарья','Ксения','Яна','Алиса','Мила','Лиза','Анна'],SU=['Волков','Смирнов','Кузнецов','Попов','Лебедев','Орлов','Зайцев','Громов','Ершов','Белов','Фомин','Мартынов','Крылов','Сорокин'];
+let sd=249;const rnd=()=>(sd=(sd*1664525+1013904223)>>>0)/4294967296,pk=a=>a[Math.floor(rnd()*a.length)];
+const KILL=500,S=[];
+for(let i=0;i<1000;i++){const m=rnd()<.5,s={id:i,g:1+i%11,l:pk('АБВГ'),m,n:pk(m?MN:FN)+' '+pk(SU)+(m?'':'а'),h:pk(HAIR),c:pk(COL),k:pk(CLO)};
+ if(s.g==10&&s.l=='Б'&&s.h=='тёмные'&&s.c=='красный'&&s.k=='жилетка')s.c='синий';S.push(s)}
+S[KILL]={id:KILL,g:10,l:'Б',m:true,n:'Артём Громов',h:'тёмные',c:'красный',k:'жилетка'};
+const CL={
+music:{t:'За пианино — записка: свидетель видел убийцу в КРАСНОЙ одежде.',a:{c:'красный'},n:'Красный. Таких в базе много, но будем сужать круг.',h:'за пианино в музыкальном кабинете (1 этаж)'},
+gym:{t:'За матами — оторванный кусок ЖИЛЕТКИ со школьным гербом.',a:{k:'жилетка'},n:'Жилетки носят старшеклассники. Это хороший признак.',h:'за матами в большом спортзале (1 этаж)'},
+k21:{t:'В столе истории — список дежурств: убийца из 10-х классов.',a:{g:10},n:'Десятый класс. Теперь убийца точно среди старших.',h:'в столе историка, каб. 21 (2 этаж)'},
+bio:{t:'В кабинете биологии, в пакете — ТЁМНЫЕ волосы.',a:{h:'тёмные'},n:'Волосы тёмные. Сверим с базой.',h:'в кабинете биологии (2 этаж)'},
+k47:{t:'За картами — рукописная буква «Б»: класс убийцы.',a:{l:'Б'},n:'Это 10Б. Мы почти у цели.',h:'за картами у географички, каб. 47 (4 этаж)'},
+k43:{t:'Ночью в столе русички — папка: убийца — парень, директор всё замяла.',a:{m:true},n:'Директор всё знала. Нельзя, чтобы она узнала о нас.',h:'в столе русички, но только НОЧЬЮ (каб. 43, 4 этаж)'}};
+const RUM=['Говорят, после того случая в туалете на 2 этаже кто-то плакал…','Диляра Равильевна опять орала на физрука','Я видел(а) охранника у спортзала в полночь 👀','Кто-то ночует в школе, клянусь','Убийца точно учится у нас','Говорят, это был не школьник, а чей-то брат','Завуч всё время ходит с ключами. Зачем?','Слышал(а), кто-то прятал вещи в музыкалке','Ваня опять подрался с Костей','В 10Б с того дня ходят молчаливые','Психолог придёт говорить про «случившееся»','Директор конфисковала телефон у девятиклассника'];
+const F={1:[['guard','Охрана','t',20,280],['cant','Столовая','t',310,280],['music','Музыка','t',600,270],['gym','Большой спортзал','b',20,420],['mgym','Малый спортзал','b',450,420]],
+2:[['dir','Кабинет директора','t',20,280],['k20','Каб. 20 Технология','t',310,280],['k21','Каб. 21 История','t',600,270],['k24','Каб. 24 Математика','b',20,420],['bio','Биология','b',450,420]],
+4:[['k43','Каб. 43 Русский (6Б)','t',20,280],['k47','Каб. 47 География','t',310,280],['k48','Каб. 48 ИЗО','t',600,270],['k49a','Каб. 49а Английский','b',20,420],['k49b','Каб. 49б Английский','b',450,420]]};
+const OUT=['guard','music','k20','k47'],HIDE=['gym','mgym','music','k21','bio','k47'];
+const LS=[[540,585,'k43','Русский язык'],[595,640,'k24','Математика'],[660,705,'k21','История'],[725,770,'gym','Физкультура'],[790,835,'k49a','Английский'],[845,890,'bio','Биология'],[900,945,'k47','География']];
+const RM={},WL={},NM={};
+for(const f in F){RM[f]=[];const W=WL[f]=[[0,0,960,30],[0,510,960,30],[0,0,12,540],[948,0,12,540]];
+ F[f].forEach(([id,name,s,x,w])=>{const y=s=='t'?30:310,h=200,r={id,name,s,x,w,y,h,fy:s=='t'?y+55:y+h-55};RM[f].push(r);NM[id]=r;
+ const T=8,hw=(w-70)/2;
+ if(s=='t')W.push([x,y,w,T],[x,y,T,h],[x+w-T,y,T,h],[x,y+h-T,hw,T],[x+hw+70,y+h-T,hw,T]);
+ else W.push([x,y+h-T,w,T],[x,y,T,h],[x+w-T,y,T,h],[x,y,hw,T],[x+hw+70,y,hw,T])})}
+const FL=[1,2,4],ST={x:912,y:270};
+/* ---------- состояние ---------- */
+let st,keys={},started=0,over=0,phoneOpen=0,toastT=0,hudT=0,spProg=0,learned=[];
+function fresh(){st={t:525,fl:4,x:170,y:272,nx:150,ny:278,bat:70,sus:0,got:{},ate:0,lost:0,sonya:0,cd:0,cover:0,brawl:0,gT:0,gx:300,gd:1,gf:1,flash:0};
+ st.crowd={};for(const f of FL){st.crowd[f]=[];for(let i=0;i<14;i++)st.crowd[f].push({x:30+rnd()*880,y:250+rnd()*50,vx:(rnd()<.5?-1:1)*(25+rnd()*30),hr:pk(['#2b2118','#caa86a','#e8d28a','#b5532a','#6b4a2f']),tp:pk(['#c44','#46b','#3a7','#888','#eee','#db4','#84c'])})}}
+const tm=()=>st.t%1440;
+function phase(){const m=tm();if(m>=1320||m<420)return{k:'night'};if(m<540)return{k:'morning'};
+ for(const l of LS)if(m>=l[0]&&m<l[1])return{k:'lesson',r:l[2],n:l[3]};
+ if(m>=705&&m<725)return{k:'lunch'};if(m>=945)return{k:'evening'};return{k:'break'}}
+const fmt=m=>String(Math.floor(m/60)).padStart(2,'0')+':'+String(Math.floor(m%60)).padStart(2,'0');
+const inR=(r,x,y)=>x>r.x+8&&x<r.x+r.w-8&&y>r.y+8&&y<r.y+r.h-8;
+const where=()=>RM[st.fl].find(r=>inR(r,st.x,st.y));
+function toast(m,ms=3800){const e=$('#toast');e.textContent=m;e.style.display='block';toastT=ms/1000}
+const batOk=()=>st.bat>0&&!st.lost;
+/* ---------- движение ---------- */
+const blocked=(x,y,W)=>W.some(([a,b,c,d])=>x+7>a&&x-7<a+c&&y+5>b&&y-5<b+d);
+function mv(o,x,y,dx,dy){const W=WL[st.fl];if(!blocked(o[x]+dx,o[y],W))o[x]+=dx;if(!blocked(o[x],o[y]+dy,W))o[y]+=dy}
+const dn=(a,b)=>keys[a]||keys[b];
+/* ---------- действия ---------- */
+function act(c){if(!started||over)return;
+ if(c=='KeyP'||(c=='Escape'&&phoneOpen)){ph();return}
+ if(phoneOpen)return;
+ const nr=(x,y,d=40)=>Math.hypot(st.x-x,st.y-y)<d,p=phase();
+ if(c=='KeyE'){
+  if(nr(ST.x,ST.y,45)){const i=FL.indexOf(st.fl);if(i<2)goFloor(FL[i+1]);else toast('Выше только 5 этаж… которого нет.');return}
+  if(st.fl==4&&['break','lunch','morning'].includes(p.k)){
+   if(nr(700,272,50)){if(!st.sonya){st.sonya=1;st.sus=Math.max(0,st.sus-15);toast('Соня: «Держи булку. Я прикрою тебя перед учителями». Подозрение снижено.')}else toast('Соня: «Держись, братишка».');return}
+   if(nr(740,282,50)){const n=Object.keys(CL).find(k=>!st.got[k]);const h=n?'Василиса: «Слыхала, что-то спрятали '+CL[n].h+'!»':'Василиса: «Все сплетни я уже выложила!»';if(!learned.includes(h))learned.push(h);toast(h);return}}
+  const sp=HIDE.map(i=>NM[i]).find(r=>RM[st.fl].includes(r)&&nr(r.x+r.w-40,r.fy,36));
+  if(sp&&p.k=='night')sleep();else if(sp)toast('Ночью здесь можно переночевать.');}
+ if(c=='KeyQ'&&nr(ST.x,ST.y,45)){const i=FL.indexOf(st.fl);if(i>0)goFloor(FL[i-1]);else toast('Ниже только улица. Дима живёт в школе.')}
+ if(c=='KeyF'){if(st.cd>0)toast('Настя пока не может отвлечь учителя ('+Math.ceil(st.cd)+' с)');else{st.cd=30;st.cover=10;toast('Настя отвлекает учителя. 10 секунд без подозрений.')}}}
+function goFloor(f){st.fl=f;st.x=ST.x-25;st.y=ST.y;st.nx=st.x+14;st.ny=st.y+6;toast('Этаж '+f)}
+function sleep(){const d=Math.floor(st.t/1440)+(tm()>=420?1:0);st.t=d*1440+390;newDay();toast('Дима выспался за матами. Утро.')}
+function newDay(){st.ate=0;st.sonya=0;st.sus=Math.max(0,st.sus-20);st.brawl=0}
+/* ---------- осмотр ---------- */
+function spots(){return RM[st.fl].map(r=>{const id=r.id;if(id=='dir'&&st.lost)return{r,id,x:r.x+r.w/2,y:r.fy};if(CL[id]&&!st.got[id])return{r,id,x:r.x+r.w/2,y:r.fy}}).filter(Boolean)}
+function finish(s){const p=phase(),m=tm(),night=p.k=='night';
+ if(s.id=='dir'){if(!night){st.sus+=30;toast('Директор на месте! Подозрение растёт. Приходи ночью.');return}st.lost=0;st.sus=50;toast('Телефон Димы снова у него. Подозрение 50%.');return}
+ if(s.id=='k43'&&!night){toast('Папки пока нет. Она появляется в столе только ночью.');return}
+ if(p.k=='lesson'&&p.r==s.id&&st.brawl<=0&&st.cover<=0){st.sus+=25;toast('Учитель заметил, что ты роешься в столе! Жди драки или попроси Настю (F).');return}
+ st.got[s.id]=1;const c=CL[s.id];toast('УЛИКА: '+c.t,6000)}
+/* ---------- обновление ---------- */
+function update(dt){
+ if(!started||over||phoneOpen)return;
+ const p=phase(),pm=tm();
+ let vx=(dn('KeyD','ArrowRight')?1:0)-(dn('KeyA','ArrowLeft')?1:0),vy=(dn('KeyS','ArrowDown')?1:0)-(dn('KeyW','ArrowUp')?1:0);
+ if(vx&&vy){vx*=.707;vy*=.707}mv(st,'x','y',vx*135*dt,vy*135*dt);
+ const dx=st.x-st.nx,dy=st.y-st.ny,d=Math.hypot(dx,dy);
+ if(d>260){st.nx=st.x;st.ny=st.y+8}else if(d>44){const sp=(d>110?190:125)*dt;mv(st,'nx','ny',dx/d*sp,dy/d*sp)}
+ st.t+=dt*({lesson:.15,break:.5,lunch:.5,morning:2,evening:3,night:3}[p.k]);
+ const cm=tm();if(pm<420&&cm>=420&&p.k=='night')newDay();
+ if(pm<725&&cm>=725&&!st.ate){st.sus+=20;toast('Екатерина Вячеславовна: «Почему ты не обедал?» Подозрение +20.')}
+ st.cd=Math.max(0,st.cd-dt);st.cover=Math.max(0,st.cover-dt);st.brawl=Math.max(0,st.brawl-dt);
+ let gain=0;const w=where();
+ if(p.k=='lesson'){
+  if(!w||w.id!=p.r)gain+=st.cover>0?0:1.4;
+  if(st.brawl<=0&&Math.random()<dt/28){st.brawl=14;toast('Драка! Ваня, Виталик и Костя шумят — самое время осмотреть стол.')}}
+ if(p.k=='lunch'&&st.fl==1&&w&&w.id=='cant'&&!st.ate){st.ate=1;toast('Дима пообедал в столовой.')}
+ if(w&&w.id=='dir'&&!st.lost&&p.k!='night'&&p.k!='evening')gain+=2.5;
+ if(p.k=='night'){st.gT+=dt;if(st.gT>45){st.gT=0;st.gf=pk(FL);st.gx=st.gd>0?40:900}
+  st.gx+=st.gd*70*dt;if(st.gx>900)st.gd=-1;if(st.gx<30)st.gd=1;
+  if(st.gf==st.fl&&st.y>225&&st.y<315&&(st.x-st.gx)*st.gd>0&&(st.x-st.gx)*st.gd<220){gain+=22;if(Math.random()<dt)toast('Охранник: «Эй! Кто там?» Спрячься в кабинете!',2000)}}
+ st.sus=Math.max(0,st.sus+gain*dt-(gain?0:.6)*dt);
+ if(st.sus>=100&&!st.lost){st.lost=1;st.sus=60;toast('Диляра Равильевна конфисковала телефон! Вернуть его можно ночью из её кабинета (2 этаж).',7000);ph(1)}
+ st.bat=Math.max(0,st.bat-dt/10);
+ const ol=RM[st.fl].find(r=>OUT.includes(r.id)&&Math.hypot(st.x-(r.x+40),st.y-r.fy)<40);
+ if(ol&&st.bat<100)st.bat=Math.min(100,st.bat+dt*7);st.charging=!!ol;
+ const near=spots().find(s=>Math.hypot(st.x-s.x,st.y-s.y)<38);
+ if(near&&keys.KeyE){spProg+=dt/1.4;if(spProg>=1){spProg=0;finish(near)}}else spProg=0;st.near=near;
+ for(const c of st.crowd[st.fl]){c.x+=c.vx*dt;if(c.x<20||c.x>900)c.vx*=-1}
+ if(toastT>0&&(toastT-=dt)<=0)$('#toast').style.display='none';
+ hudT-=dt;if(hudT<=0){hudT=.2;hud(p)}}
+function hud(p){const m=tm(),day=Math.floor((st.t-420)/1440)+1;
+ const o={morning:'Утро. Скоро звонок на первый урок (09:00).',lesson:'Урок: '+(p.n||'')+' — '+(NM[p.r]||{}).name,break:'Перемена: дежурство 6Б, кабинеты можно осматривать.',lunch:st.ate?'Обед: ты уже поел.':'Обед (до 12:05): иди в столовую, 1 этаж.',evening:'Школа опустела. Прячься или ищи улики.',night:'Ночь. Охранник на обходе. Ночью можно спать за матами (E).'}[p.k];
+ $('#obj').textContent=o;
+ const b=(v,c)=>`<span class=bar><i style="width:${v}%;background:${c}"></i></span>`;
+ $('#hud').innerHTML=`Этаж ${st.fl} · День ${day} · ${fmt(m)}<br>🔋 ${b(st.bat,st.bat<20?'#d44':'#4c6')} ${Math.floor(st.bat)}%${st.charging?' ⚡':''}<br>👁 ${b(Math.min(100,st.sus),st.sus>70?'#d44':'#ea4')} подозрение<br>🗂 улик: ${Object.keys(st.got).length}/6${st.lost?'<br>📵 телефон отобран':''}`}
+/* ---------- рисование ---------- */
+function person(x,y,hair,top,bot){g.fillStyle='#0004';g.fillRect(x-9,y-3,18,6);g.fillStyle=bot;g.fillRect(x-6,y-14,12,14);g.fillStyle=top;g.fillRect(x-8,y-30,16,17);g.fillStyle='#f0cfa8';g.fillRect(x-6,y-42,12,12);g.fillStyle=hair;g.fillRect(x-7,y-45,14,6)}
+function label(t,x,y,c='#fff',s=12){g.fillStyle=c;g.font=s+'px sans-serif';g.textAlign='center';g.fillText(t,x,y)}
+function draw(){
+ const p=phase(),f=st.fl;g.clearRect(0,0,960,540);
+ g.fillStyle={1:'#cfc7a8',2:'#c8cdb4',4:'#c4bfd0'}[f];g.fillRect(0,0,960,540);
+ g.fillStyle='#0000001a';for(let x=0;x<960;x+=48)g.fillRect(x,0,2,540);for(let y=0;y<540;y+=48)g.fillRect(0,y,960,2);
+ for(const r of RM[f]){g.fillStyle=OUT.includes(r.id)?'#e9e4cf':r.id=='dir'?'#d9c7a3':'#ece8da';g.fillRect(r.x,r.y,r.w,r.h);
+  label(r.name,r.x+r.w/2,r.s=='t'?r.y+26:r.y+r.h-14,'#334')}
+ g.fillStyle='#3a4450';for(const[a,b,c,d]of WL[f])g.fillRect(a,b,c,d);
+ g.fillStyle='#8a7a5a';g.fillRect(880,236,66,68);label('ЛЕСТНИЦА',ST.x+8,252,'#fff',10);label('E ▲  Q ▼',ST.x+8,296,'#fff',10);
+ const T=performance.now()/300;g.font='20px serif';g.textAlign='center';
+ for(const r of RM[f]){if(OUT.includes(r.id))g.fillText('🔌',r.x+40,r.fy+7);
+  if(HIDE.includes(r.id)){g.fillStyle='#8b6b4a';g.fillRect(r.x+r.w-62,r.fy-10,44,22);label(p.k=='night'?'E: спать':'мат',r.x+r.w-40,r.fy+4,'#fff',10)}}
+ for(const s of spots()){const a=.5+.5*Math.sin(T);g.fillStyle=`rgba(255,220,60,${.35+a*.5})`;g.beginPath();g.arc(s.x,s.y,12+a*3,0,7);g.fill();label(s.id=='dir'?'📱':'?',s.x,s.y+5,'#222',14)}
+ if(st.near&&spProg>0){g.fillStyle='#000a';g.fillRect(st.near.x-24,st.near.y-30,48,7);g.fillStyle='#fc4';g.fillRect(st.near.x-23,st.near.y-29,46*spProg,5)}
+ const D=[];
+ if(p.k=='lesson'&&NM[p.r]&&RM[f].includes(NM[p.r])){const r=NM[p.r];const ty=r.s=='t'?r.y+120:r.y+r.h-120;
+  D.push([ty,()=>person(r.x+r.w/2-60,ty,'#555','#7a4a6a','#333')]);
+  if(st.brawl>0)[0,1,2].forEach(i=>{const bx=r.x+r.w/2+30+i*22+Math.sin(T*3+i)*6,by=ty+30+Math.cos(T*4+i)*5;D.push([by,()=>person(bx,by,'#2b2118',['#c33','#3a6','#36c'][i],'#222')])})}
+ const dr=NM.dir;if(f==2&&p.k!='night'&&dr)D.push([dr.fy+60,()=>person(dr.x+dr.w/2,dr.fy+60,'#aaa','#223','#223')]);
+ const gd=NM.guard;if(f==1&&p.k!='night'&&gd)D.push([gd.fy+40,()=>person(gd.x+gd.w/2,gd.fy+40,'#444','#2a3a5a','#2a3a5a')]);
+ if(['morning','break','lunch'].includes(p.k))st.crowd[f].forEach(c=>D.push([c.y,()=>person(c.x,c.y,c.hr,c.tp,'#334')]));
+ if(f==4&&['morning','break','lunch'].includes(p.k)){D.push([272,()=>person(700,272,'#e8d28a','#fff','#fff')]);D.push([282,()=>person(740,282,'#6b4a2f','#36c','#222')]);label('Соня',700,222,'#fff',11);label('Василиса',740,232,'#fff',11)}
+ if(p.k=='night'&&st.gf==f){D.push([270,()=>{person(st.gx,270,'#333','#222','#222');g.fillStyle='#ffe87055';g.beginPath();g.moveTo(st.gx,250);g.lineTo(st.gx+st.gd*220,215);g.lineTo(st.gx+st.gd*220,305);g.fill()}])}
+ D.push([st.ny,()=>person(st.nx,st.ny,'#5a3a22','#111','#111')]);
+ D.push([st.y,()=>{person(st.x,st.y,'#f1d56b','#7a4a26','#111');label('Дима',st.x,st.y-50,'#fff',11)}]);
+ D.sort((a,b)=>a[0]-b[0]).forEach(d=>d[1]());
+ if(p.k=='night'){g.fillStyle='rgba(6,10,40,.5)';g.fillRect(0,0,960,540)}
+ if(st.cover>0){label('Настя отвлекает учителя '+Math.ceil(st.cover)+' с',st.nx,st.ny-52,'#fff',11)}}
+/* ---------- телефон ---------- */
+function ph(force){const P=$('#phone');if(!force&&!phoneOpen){if(!batOk()){toast(st.lost?'Телефон у директора.':'Телефон разряжен. Найди розетку 🔌');return}phoneOpen=1;P.style.display='flex';home()}else{phoneOpen=0;P.style.display='none'}}
+function home(){$('#pi').textContent='📱 '+fmt(tm())+' · 🔋'+Math.floor(st.bat)+'%';
+ $('#pb').innerHTML='<div class=grid><button onclick="web()">🌐<br>Браузер</button><button onclick="msg()">💬<br>Подслушка 249</button><button onclick="tasks()">📋<br>Задания</button><button onclick="calls()">📞<br>Звонки</button><button onclick="ev()">🗂<br>Улики</button></div>'}
+const back='<button class=g onclick="home()">← назад</button>';
+const known=()=>{const k={};for(const i in st.got)Object.assign(k,CL[i].a);return k};
+function web(){const k=known();
+ $('#pb').innerHTML=back+`<div class=row>Закрытый сайт дела: убийство в школе №249, замято администрацией. База учеников (1000). Известные улики: ${Object.keys(k).length?Object.entries(k).map(([a,b])=>b===true?'парень':a=='g'?b+' класс':a=='l'?'буква '+b:b).join(', ')):'пока нет'}</div>
+ <div>Класс <select id=fg onchange=rf()><option value="">любой</option>${[...Array(11)].map((_,i)=>`<option>${i+1}</option>`)}</select>
+ Буква <select id=fl onchange=rf()><option value="">любая</option>${[...'АБВГ'].map(x=>`<option>${x}</option>`)}</select>
+ Пол <select id=fm onchange=rf()><option value="">любой</option><option value=1>парень</option><option value=0>девушка</option></select><br>
+ Волосы <select id=fh onchange=rf()><option value="">любые</option>${HAIR.map(x=>`<option>${x}</option>`)}</select>
+ Цвет <select id=fc onchange=rf()><option value="">любой</option>${COL.map(x=>`<option>${x}</option>`)}</select>
+ Одежда <select id=fk onchange=rf()><option value="">любая</option>${CLO.map(x=>`<option>${x}</option>`)}</select></div>
+ <button class=g onclick="fillK()">Подставить улики</button><div id=res></div>`;rf()}
+function fillK(){const k=known(),m={g:'fg',l:'fl',h:'fh',c:'fc',k:'fk'};for(const a in m)if(k[a]!=null)$('#'+m[a]).value=k[a];if(k.m)$('#fm').value=1;rf()}
+function rf(){const v=i=>$('#'+i).value,r=S.filter(s=>(!v('fg')||s.g==v('fg'))&&(!v('fl')||s.l==v('fl'))&&(v('fm')===''||s.m==(v('fm')=='1'))&&(!v('fh')||s.h==v('fh'))&&(!v('fc')||s.c==v('fc'))&&(!v('fk')||s.k==v('fk')));
+ $('#res').innerHTML=`<div class=row>Найдено: ${r.length}</div>`+r.slice(0,30).map(s=>`<div class=row>${s.n}, ${s.g}${s.l}<br>${s.h} волосы, ${s.k}, ${s.c}<br><button onclick="acc(${s.id})">Разоблачить анонимно</button></div>`).join('')}
+function acc(i){if(!confirm('Отправить '+S[i].n+' ('+S[i].g+S[i].l+') как убийцу? Назад дороги нет.'))return;
+ if(i==KILL){over=1;ph(1);$('#endt').innerHTML=`<h2>Убийца разоблачён!</h2><p>Анонимное сообщение ушло в сеть. ${S[KILL].n} из 10Б пойман, а Диляра Равильевна так и не узнала, кто это сделал. Дима снова просто заместитель старосты 6Б.</p><p>Улик собрано: ${Object.keys(st.got).length}/6, дней в школе: ${Math.floor((st.t-420)/1440)+1}.</p><button onclick="location.reload()">Играть заново</button>`;$('#end').style.display='flex'}
+ else{st.sus+=35;home();toast('Это ошибка! Школа взбудоражена, подозрение +35.')}}
+function msg(){const n=Math.min(RUM.length,4+(Math.floor((st.t-420)/1440))*3);
+ $('#pb').innerHTML=back+'<div class=row>Только чтение. Дима ничего не пишет.</div>'+learned.map(h=>`<div class=row>🔥 ${h}</div>`).join('')+RUM.slice(0,n).reverse().map((r,i)=>`<div class=row>аноним_${17+i*7}: ${r}</div>`).join('')}
+function tasks(){const n=Object.keys(st.got).length,T=[[st.ate,'Пообедать в столовой в 11:45–12:05'],[st.sus<50,'Не привлекать подозрение (ниже 50%)'],[st.bat>60,'Подзарядить телефон у розетки 🔌'],[st.got.k43,'Ночью проверить папку в каб. 43'],[n==6,'Собрать 6 улик (сейчас '+n+')'],[!st.lost,'Телефон при себе (иначе вернуть из каб. директора ночью)'],[0,'Вычислить убийцу в базе и разоблачить анонимно']];
+ $('#pb').innerHTML=back+T.map(t=>`<div class=row>${t[0]?'✅':'⬜'} ${t[1]}</div>`).join('')}
+function calls(){$('#pb').innerHTML=back+'<div class=row>Настя (6Б)<br><button onclick="cN()">Позвонить</button></div><div class=row>Соня (7Б)<br><button onclick="cS()">Позвонить</button></div><div id=cr class=row></div>'}
+function cN(){st.bat-=2;const k=Object.keys(CL).find(i=>!st.got[i]);$('#cr').innerHTML='Настя: '+(k?'«Давай поищем '+CL[k].h+'.»':'«Улик достаточно! Открывай браузер, найди 10Б и разоблачай.»')}
+function cS(){st.bat-=2;if(!st.sonya){st.sonya=1;st.sus=Math.max(0,st.sus-15);$('#cr').textContent='Соня: «Скажу учителям, что ты у меня. Не волнуйся.» Подозрение −15.'}else $('#cr').textContent='Соня: «Береги себя. Я уже прикрыла тебя сегодня.»'}
+function ev(){const ids=Object.keys(st.got);$('#pb').innerHTML=back+(ids.length?ids.map(i=>`<div class=row>${CL[i].t}<br><button onclick="this.nextSibling.style.display='block';this.style.display='none'">Обсудить с Настей</button><div style="display:none">Настя: «${CL[i].n}»</div></div>`).join(''):'<div class=row>Пока ни одной улики. Ищи светящиеся «?».</div>')}
+/* ---------- запуск ---------- */
+function start(){$('#intro').style.display='none';fresh();started=1;toast('Скоро первый урок. Иди в каб. 43 (4 этаж).',5000)}
+let last=performance.now();
+(function loop(n){const dt=Math.min(.05,(n-last)/1000);last=n;update(dt);if(st)draw();requestAnimationFrame(loop)})(last);
+fresh();
+addEventListener('keydown',e=>{if(e.code.startsWith('Arrow')||e.code=='Space'||e.code=='Tab')e.preventDefault();if(keys[e.code])return;keys[e.code]=1;act(e.code)});
+addEventListener('keyup',e=>keys[e.code]=0);
+if('ontouchstart' in window){$('#tc').style.display='flex';document.querySelectorAll('#tc [data-k]').forEach(b=>{const k=b.dataset.k;b.onpointerdown=e=>{e.preventDefault();keys[k]=1;act(k)};b.onpointerup=b.onpointerleave=()=>keys[k]=0})}
+</script></body></html>
